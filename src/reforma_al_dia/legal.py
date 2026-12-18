@@ -18,7 +18,7 @@ from dataclasses import dataclass
 # --------------------------------------------------------------------------
 
 SUFFIX_WORD = (
-    r"(?:bis|ter|qu[áa]ter|quintus|quinquies|sextus|sexies|s[eé]ptimus|septies|octavus|octies|"
+    r"(?:bis|ter|qu[áa]ter|quintus|quinquies|sextus|sex[ií]es|sexties|s[eé]ptimus|septies|octavus|octies|"
     r"nonus|novenus|nonies|novies|d[eé]cimus|"
     r"quinquiesdecies|quindecies|sexiesdecies|sexdecies|septiesdecies|septdecies|octodecies|novodecies|vicies|"
     r"decies|undecies|duodecies|terdecies|quaterdecies)"
@@ -79,12 +79,22 @@ ORDINAL_ARTICLE_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-_ROMAN = r"(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})"
-_DIVISION_ORDINAL = (
-    r"(?:" + _ROMAN + r"|\d+|" + ORDINAL_WORD + r"|preliminar|[uú]nico|[uú]nica|"
-    r"primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|novena|d[eé]cima"
-    r"|vig[eé]sima|trig[eé]sima)"
+# The look-ahead asks for a whole word: "CUARTO" starts with a C and is not a numeral.
+_ROMAN = r"(?=[IVXLCDM]+\b)M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})"
+# "DECIMOSEGUNDO", "VIGESIMOPRIMERO", "DECIMOCTAVO": written as one word.
+_COMPOUND_ORDINAL = (
+    r"(?:d[eé]cim|vig[eé]sim|trig[eé]sim|cuadrag[eé]sim|quincuag[eé]sim)[oa]?"
+    r"(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|s[eé]ptim[oa]|[oó]ctav[oa]|noven[oa])"
 )
+_DIVISION_ORDINAL = (
+    r"(?:" + _ROMAN + r"|\d+[ao]?|" + _COMPOUND_ORDINAL + r"|" + ORDINAL_WORD + r"|preliminar|[uú]nico|[uú]nica|"
+    r"primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|novena|d[eé]cima"
+    r"|vig[eé]sima|trig[eé]sima"
+    # "TITULO ONCE" to "TITULO QUINCE" (LFT), "TÍTULO ESPECIAL BIS" (CCom), "SECCION A" (LFEP).
+    r"|once|doce|trece|catorce|quince|diecis[eé]is|diecisiete|dieciocho|diecinueve|veinte|especial"
+    r"|[A-Z](?=\s*$))"
+)
+
 DIVISION_RE = re.compile(
     r"^(?P<kind>libro|parte|t[ií]tulo|cap[ií]tulo|secci[oó]n)\s+"
     r"(?P<ord>" + _DIVISION_ORDINAL + r"(?:[\s-]+(?:" + _DIVISION_ORDINAL + r"))*"
@@ -129,6 +139,7 @@ _SUFFIX_SYNONYMS = {
     "septies": "septimus",
     "octies": "octavus",
     "novenus": "nonies",
+    "sexties": "sextus",
     "quinquiesdecies": "quindecies",
     "sexiesdecies": "sexdecies",
     "septiesdecies": "septdecies",

@@ -27,6 +27,8 @@ from reforma_al_dia.legal import article_key, check_numbering, escape_md, is_not
         ("Artículo 270 Bis-1.", "270 bis 1"),
         ("Artículo 78 Novodecies.", "78 novodecies"),
         ("Artículo 1,000.", "1000"),
+        ("Artículo 135 Sexties.", "135 sextus"),
+        ("Artículo 84 Sexíes.", "84 sextus"),
     ],
 )
 def test_article_key(label, key):
