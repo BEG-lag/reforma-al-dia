@@ -8,6 +8,14 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
+# launchd starts with a short PATH, and Claude Code's installer uses ~/.local/bin. Without
+# this the agent only fails on the days there is a reform to apply.
+export PATH="$HOME/.local/bin:$PATH"
+if [[ -z "${REFORMA_CLAUDE:-}" ]] && ! command -v claude >/dev/null; then
+  echo "ERROR: Claude Code CLI not found in PATH; reforms will not be applied" >&2
+  exit 1
+fi
+
 flags=(--date today)
 if [[ "${REFORMA_LIVE:-0}" == "1" ]]; then
   flags+=(--no-dry-run)
@@ -15,7 +23,7 @@ fi
 
 echo "== $(date '+%Y-%m-%d %H:%M:%S') reforma-al-dia run ${flags[*]}"
 uv run reforma-al-dia run "${flags[@]}"
-status=$?
+code=$?  # not "status": zsh reserves it and the script would stop here
 uv run reforma-al-dia site
 
 if [[ "${REFORMA_PUBLISH:-0}" == "1" ]] && ! git diff --quiet -- data docs; then
@@ -23,4 +31,4 @@ if [[ "${REFORMA_PUBLISH:-0}" == "1" ]] && ! git diff --quiet -- data docs; then
   git commit -q -m "chore(data): scoreboard after the DOF of $(date +%d-%m-%Y)"
   git push -q
 fi
-exit $status
+exit $code
