@@ -119,3 +119,16 @@ def test_title_filter_skips_regulations(sidof, laws):
     assert 5776177 in codes
     # "Decreto por el que se reforman ... del Reglamento Interior de la Secretaría de la Defensa Nacional."
     assert 5776178 not in codes
+
+
+def test_instruction_with_hyphenated_numbers(laws):
+    text = "Se reforman los artículos 58-1, 58-2 y 31-A-1; se derogan los artículos 14-16 y 270 Bis, para quedar:"
+    keys = [(r.op, r.key) for r in parse_instruction(text, laws)]
+    assert keys == [
+        ("reform", "58 1"),
+        ("reform", "58 2"),
+        ("reform", "31 a 1"),
+        ("repeal", "14"),
+        ("repeal", "16"),
+        ("repeal", "270 bis"),
+    ]

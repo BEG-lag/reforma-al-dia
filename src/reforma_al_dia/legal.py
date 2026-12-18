@@ -19,15 +19,32 @@ from dataclasses import dataclass
 
 SUFFIX_WORD = (
     r"(?:bis|ter|qu[áa]ter|quintus|quinquies|sextus|sexies|s[eé]ptimus|septies|octavus|octies|"
-    r"nonus|nonies|novies|d[eé]cimus|decies|undecies|duodecies|terdecies|quaterdecies|quindecies)"
+    r"nonus|novenus|nonies|novies|d[eé]cimus|"
+    r"quinquiesdecies|quindecies|sexiesdecies|sexdecies|septiesdecies|septdecies|octodecies|novodecies|vicies|"
+    r"decies|undecies|duodecies|terdecies|quaterdecies)"
 )
 _SEP_AHEAD = r"(?=\s*(?:\.|[-–]|\s" + SUFFIX_WORD + r"\b|$))"
-_LETTER_SUFFIX = r"(?:\.?-|\s+-\s*|\s+)[A-Za-zÑñ](?![A-Za-záéíóúñÑ])" + _SEP_AHEAD
+# Letter suffixes: "15-A", "8o.-A", "410 A", "228 a" (never "5o. A los", where the
+# dot is the separator and "A" starts the text), and the old letter "LL" ("26-LL").
+# Also "81- B" (LGOAAC) and a number after the letter: "31-A-1" (Ley Federal de Derechos).
+_LETTER_SUFFIX = (
+    r"(?:\.?-\s?|\s+-\s*|\s+)(?:LL|[A-Za-zÑñ])(?![A-Za-záéíóúñÑ])(?:"
+    + _SEP_AHEAD
+    + r"(?!-\d)|-\d{1,2}(?=\s*\.|\s+"
+    + SUFFIX_WORD
+    + r"\b))"
+)
+
+# Number after the article number: "58-1." ... "58-15.-" (LFPCA). The label must end there.
+_NUMBER_SUFFIX = r"-\d{1,2}(?=\s*\.)"
+# Number after a suffix word: "77 bis 16.", "270 Bis-1.-" and "77 bis 35 A.-".
+_WORD_NUMBER = r"(?:\s+|\s*-\s*)\d{1,3}(?=\s*[.\-–]|\s+[A-Z]\s*[.\-–])"
 
 ARTICLE_RE = re.compile(
     r"^(?P<kw>art[ií]culos?|art\.)\s*"
-    r"(?P<num>\d+)(?P<ord>[oº°ª]|\s+[º°ª])?"
-    r"(?P<suf>(?:" + _LETTER_SUFFIX + r"|(?:\.?\s+|\s*-\s*)" + SUFFIX_WORD + r"\b(?:\s+\d+(?=\s*[.\-–]))?)*)"
+    r"(?P<num>\d{1,3},\d{3}|\d+)(?P<ord>/?[oº°ª]|\s+[º°ª])?"  # "1,000" and "1/o" too
+    r"(?P<suf>(?:" + _NUMBER_SUFFIX + r")?"
+    r"(?:" + _LETTER_SUFFIX + r"|(?:\.?\s+|\s*-\s*)" + SUFFIX_WORD + r"\b(?:" + _WORD_NUMBER + r")?)*)"
     r"\s*(?P<sep>\.\s*[-–]|[-–]|\.|:)"
     r"\s*(?P<rest>.*)$",
     re.IGNORECASE | re.DOTALL,
@@ -106,7 +123,16 @@ def normalize_space(text: str) -> str:
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
-_SUFFIX_SYNONYMS = {"quinquies": "quintus", "sexies": "sextus", "septies": "septimus", "octies": "octavus"}
+_SUFFIX_SYNONYMS = {
+    "quinquies": "quintus",
+    "sexies": "sextus",
+    "septies": "septimus",
+    "octies": "octavus",
+    "novenus": "nonies",
+    "quinquiesdecies": "quindecies",
+    "sexiesdecies": "sexdecies",
+    "septiesdecies": "septdecies",
+}
 
 
 def suffix_words(suffix: str) -> list[str]:
@@ -127,7 +153,7 @@ def article_key(label: str) -> str | None:
     m = ARTICLE_RE.match(text) or ARTICLE_ALONE_RE.match(text)
     if not m:
         return None
-    return " ".join([m.group("num"), *suffix_words(m.group("suf") or "")])
+    return " ".join([m.group("num").replace(",", ""), *suffix_words(m.group("suf") or "")])
 
 
 _SUFFIX_RANK = {
@@ -143,6 +169,16 @@ _SUFFIX_RANK = {
     "novies": 9,
     "decimus": 10,
     "decies": 10,
+    "undecies": 11,
+    "duodecies": 12,
+    "terdecies": 13,
+    "quaterdecies": 14,
+    "quindecies": 15,
+    "sexdecies": 16,
+    "septdecies": 17,
+    "octodecies": 18,
+    "novodecies": 19,
+    "vicies": 20,
 }
 _ALPHABET = "abcdefghijklmn~opqrstuvwxyz"
 
