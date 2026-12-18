@@ -21,6 +21,12 @@ from reforma_al_dia.legal import article_key, check_numbering, escape_md, is_not
         ("Artículo 77 Bis 1.", "77 bis 1"),
         ("Artículo 427 Quinquies.", "427 quintus"),
         ("ARTÍCULO 76.- Las personas trabajadoras", "76"),
+        ("ARTÍCULO 58-1.", "58 1"),
+        ("Artículo 31-A-1.", "31 a 1"),
+        ("Artículo 195-Z-11 Bis.", "195 z 11 bis"),
+        ("Artículo 270 Bis-1.", "270 bis 1"),
+        ("Artículo 78 Novodecies.", "78 novodecies"),
+        ("Artículo 1,000.", "1000"),
     ],
 )
 def test_article_key(label, key):
@@ -90,3 +96,25 @@ def test_numbering_check():
     bad = check_numbering(["Artículo 1.", "Artículo 3.", "Artículo 3."])
     assert bad.missing == [2]
     assert bad.duplicates == ["Artículo 3."]
+
+
+def test_names_shared_by_several_laws_identify_none(tmp_path):
+    from reforma_al_dia.catalog import find_laws, load_catalog
+
+    laws = {
+        "lgpist": ("Ley General para Prevenir, Investigar y Sancionar la Tortura", "2017-06-26"),
+        "lgpisdme": ("Ley General para Prevenir, Investigar y Sancionar los Delitos de Extorsión", "2025-11-28"),
+        "lamn": ("Ley de Amnistía", "2020-04-22"),
+        "lamni": ("Ley de Amnistía", "1994-01-22"),
+    }
+    (tmp_path / "leyes").mkdir()
+    rows = "".join(f"  - {{key: {s}, slug: {s}, group: g}}\n" for s in laws)
+    (tmp_path / "catalog.yml").write_text("groups: {g: G}\nlaws:\n" + rows)
+    for slug, (title, day) in laws.items():
+        front = f"---\ntitle: {title}\nabbreviation: X\npublished_dof: {day}\n---\n\n# LEY\n"
+        (tmp_path / "leyes" / f"{slug}.md").write_text(front)
+    catalog = load_catalog(tmp_path)
+    found = lambda text: [m.slug for m in find_laws(text, catalog)]  # noqa: E731
+    assert found("se reforma la Ley General para Prevenir, Investigar y Sancionar la Tortura") == ["lgpist"]
+    assert found("se expide la Ley General para Prevenir, Sancionar y Erradicar la Trata") == []
+    assert found("se reforma la Ley de Amnistía") == ["lamn"]

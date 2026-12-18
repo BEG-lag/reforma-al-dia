@@ -26,7 +26,9 @@ _VERB = re.compile(r"\bse\s+(reforma|adiciona|deroga|modifica|declara\w*\s+refor
 _OPS = {"reforma": "reform", "modifica": "reform", "adiciona": "add", "deroga": "repeal"}
 _NUM = re.compile(
     r"(?<![\w.,])(?P<num>\d{1,4})(?:\s*[oº°]\.?)?"
-    r"(?P<suf>(?:\s*-\s*[A-ZÑ](?![a-záéíóúñ])|\s+" + SUFFIX_WORD + r"\b(?:\s+\d{1,2}\b)?)*)",
+    r"(?P<suf>(?:-\d{1,2}(?=\s*(?:[,;.]|y\b|$)))?(?:\s*-\s*[A-ZÑ](?![a-záéíóúñ])(?:-\d{1,2}(?!\d))?|\s+"
+    + SUFFIX_WORD
+    + r"\b(?:\s+\d{1,2}\b)?)*)",
     re.IGNORECASE,
 )
 _NOT_ARTICLE_BEFORE = re.compile(r"(?:numeral(?:es)?|n[uú]mero|punto|anexo|apartado|base|inciso|tabla)\s*$", re.I)
@@ -74,6 +76,11 @@ def _segment_refs(op: str, segment: str) -> list[Ref]:
     for m in _NUM.finditer(segment):
         if _NOT_ARTICLE_BEFORE.search(segment[: m.start()]) or _NOT_ARTICLE_AFTER.match(segment[m.end() :]):
             continue
+        # "58-1" is an article of the LFPCA; "14-16" is two numbers, not a label.
+        second = re.match(r"-(\d+)", m.group("suf") or "")
+        if second and int(second.group(1)) >= int(m.group("num")):
+            matches.append(_NUM.match(segment[: m.end("num")], m.start()))
+            m = _NUM.match(segment, m.start("suf") + 1)
         matches.append(m)
     refs: list[Ref] = []
     for j, m in enumerate(matches):

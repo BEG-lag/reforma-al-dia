@@ -18,6 +18,7 @@ class Law:
     title: str
     abbreviation: str
     names: list[str] = field(default_factory=list)  # folded, longest first
+    published: str = ""  # DOF date of the law, ISO
 
     @property
     def path(self) -> str:
@@ -46,7 +47,30 @@ def load_catalog(leyes_root: Path) -> list[Law]:
         meta = LawDoc.parse(path.read_text(encoding="utf-8")).meta
         title = str(meta.get("title") or slug)
         laws.append(Law(slug, title, str(meta.get("abbreviation") or slug.upper()),
-                        _variants(title, row.get("former_names") or [])))  # fmt: skip
+                        _variants(title, row.get("former_names") or []),
+                        str(meta.get("published_dof") or "")))  # fmt: skip
+    return _drop_shared_names(laws)
+
+
+def _drop_shared_names(laws: list[Law]) -> list[Law]:
+    """Leave each name with one law at most.
+
+    The part of a title before the comma can be common to several laws ("Ley General para
+    Prevenir, Investigar y Sancionar..."): it identifies none. Two laws with the very same
+    title (Ley de Amnistía, 1994 and 2020) are told apart by date: a decree means the last one.
+    """
+    owners: dict[str, list[Law]] = {}
+    for law in laws:
+        for name in law.names:
+            owners.setdefault(name, []).append(law)
+    for name, shared in owners.items():
+        if len(shared) == 1:
+            continue
+        titled = [law for law in shared if fold(law.title).rstrip(".") == name]
+        keep = max(titled, key=lambda law: law.published) if titled else None
+        for law in shared:
+            if law is not keep:
+                law.names.remove(name)
     return laws
 
 
